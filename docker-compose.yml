@@ -1,0 +1,37 @@
+# Start the hub with `docker compose up -d`, then create the first admin:
+#   docker compose exec app php artisan office:make-admin
+# Settings go in office.env (copy office.env.example). See README.md.
+
+services:
+  app:
+    build: .
+    image: virtual-office:latest
+    restart: unless-stopped
+    env_file:
+      - path: office.env
+        required: false
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - storage:/app/storage
+      - caddy:/data
+
+  scheduler:
+    image: virtual-office:latest
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true   # no web server in this container
+    env_file:
+      - path: office.env
+        required: false
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  storage:
+  caddy:
