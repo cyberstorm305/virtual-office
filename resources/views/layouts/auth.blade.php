@@ -41,7 +41,7 @@
             color: var(--accent-text); background: var(--accent); border: 0; border-radius: 10px;
         }
         .btn:hover { filter: brightness(1.06); }
-        .link { color: var(--accent); font-size: .85rem; text-decoration: none; }
+        .link { color: var(--link); font-size: .85rem; text-decoration: none; }
         .link:hover { text-decoration: underline; }
         .center { text-align: center; margin-top: 16px; margin-bottom: 0; }
         .error { color: var(--error); font-size: .85rem; font-weight: 400; margin: 6px 0 0; display: block; }
@@ -54,7 +54,7 @@
         .hint { font-size: .8rem; color: var(--muted); }
         .spaced { margin-top: 12px; }
         details { margin: 12px 0; }
-        summary { cursor: pointer; font-size: .85rem; color: var(--accent); }
+        summary { cursor: pointer; font-size: .85rem; color: var(--link); }
     </style>
 </head>
 <body>

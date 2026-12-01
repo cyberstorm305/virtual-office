@@ -33,10 +33,14 @@
 
     <section class="panel">
         <h2>Teams</h2>
+        <style>
+            .teamrow input[type=text] { flex: 1 1 160px; }
+            @media (max-width: 600px) { .teamrow > .hint { flex-basis: 100%; } }
+        </style>
         <p class="hint" style="margin-bottom:8px">Teams colour people's name tags in the office. Useful when two companies or departments share one office.</p>
         @foreach ($teams as $team)
-            <div class="row">
-                <form method="POST" action="{{ route('admin.teams.update', $team) }}" class="invite" style="flex:1">
+            <div class="row teamrow">
+                <form method="POST" action="{{ route('admin.teams.update', $team) }}" class="invite" style="flex:1 1 320px">
                     @csrf @method('PATCH')
                     <span class="dot" style="background: {{ $team->accent }}; align-self:center"></span>
                     <input type="text" name="name" value="{{ $team->name }}" maxlength="60" required aria-label="Team name">
@@ -71,7 +75,7 @@
                         @foreach ($teams as $team)<option value="{{ $team->id }}" @selected($person->company_id === $team->id)>{{ $team->name }}</option>@endforeach
                     </select>
                 </form>
-                @if ($person->id !== $workspace->owner_id && ! $person->is(auth()->user()))
+                @if ($person->id !== $workspace->owner_id && ! $person->is(auth()->user()) && $person->adminRightsRemovableBy(auth()->user()))
                     <form method="POST" action="{{ route('admin.people.admin', $person) }}">
                         @csrf @method('PATCH')
                         <input type="hidden" name="admin" value="{{ $person->is_admin ? 0 : 1 }}">

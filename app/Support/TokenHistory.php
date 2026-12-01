@@ -15,11 +15,28 @@ use Illuminate\Support\Facades\Cache;
 /** Per-day token history: writes (callers hold a transaction) and range queries. */
 class TokenHistory
 {
+    /** Distinct machines kept per person: more than anyone owns, few enough that a rotating key can't flood history. */
+    public const MAX_MACHINES_PER_USER = 20;
+
     private const FIELDS = ['input' => 'input', 'output' => 'output', 'cacheRead' => 'cache_read', 'cacheCreation' => 'cache_creation'];
 
     public static function machineFor(Device $device, ?string $machineKey): string
     {
         return $machineKey !== null && $machineKey !== '' ? "key:$machineKey" : "name:{$device->name}";
+    }
+
+    /**
+     * Whether $machine may hold token days for the user: one already on record always may, a new one only
+     * while the user has fewer than MAX_MACHINES_PER_USER. $replaces is a machine the new one takes over
+     * (the device's old name row), so adopting it never counts as growth.
+     */
+    public static function mayRecordFor(int $userId, string $machine, ?string $replaces = null): bool
+    {
+        $mine = TokenDay::where('user_id', $userId);
+
+        return (clone $mine)->where('machine', $machine)->exists()
+            || (clone $mine)->when($replaces !== null, fn ($q) => $q->where('machine', '!=', $replaces))
+                ->distinct()->count('machine') < self::MAX_MACHINES_PER_USER;
     }
 
     /**

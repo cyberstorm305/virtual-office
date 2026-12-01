@@ -14,8 +14,8 @@ it('generates the documented format and stores only a hash', function () {
     $user = member();
     $code = PairingCodes::generate($user);
 
-    expect($code)->toMatch('/^RVO-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}$/');
-    expect(PairingCode::first()->code_hash)->toBe(hash('sha256', $code))->not->toContain('RVO');
+    expect($code)->toMatch('/^VO-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}$/');
+    expect(PairingCode::first()->code_hash)->toBe(hash('sha256', $code))->not->toContain('VO-');
 });
 
 it('pairs once', function () {
@@ -159,4 +159,10 @@ it('renders connect page inline scripts that parse as valid JavaScript', functio
         unlink($file);
         expect($code)->toBe(0, implode("\n", $out));
     }
+});
+
+it('still pairs when someone types the code with the old RVO- prefix', function () {
+    $code = PairingCodes::generate(member());
+    $old = 'RVO-'.substr($code, 3);
+    $this->postJson('/api/v1/pair', ['code' => $old, 'device_name' => 'Old habit'])->assertCreated();
 });

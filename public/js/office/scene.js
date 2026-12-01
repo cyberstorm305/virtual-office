@@ -334,7 +334,7 @@ export async function buildOffice() {
   coffeeTable(lounge, 11.6, 6.6, 2.0, 0.9, 0.5, execWood);
 
   // room signs (counts are added by main.js)
-  signs.seniors = label('🧑‍💼 Senior devs & directors', 'roomsign', -1, 0.1, 10.4);
+  signs.seniors = label('🧑‍💼 Leads', 'roomsign', -1, 0.1, 10.4);
   signs.floor = label('💻 Dev floor', 'roomsign', -6, 3.6, -10);
   devFloorSign.obj = signs.floor;
   signs.meeting = label('🤝 Meeting room', 'roomsign', 9, 3.6, -10);

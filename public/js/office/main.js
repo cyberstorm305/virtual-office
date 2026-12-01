@@ -6,7 +6,7 @@ import { PRODUCT_NAME } from './grouping.js';
 import { Dev, lookFromSeed } from './dev.js';
 import { syncDesks, syncPods, syncSeniors, tickDesks, deskSeat, safeAccent, directorsDebug, trayHits, trayHover } from './desks.js';
 import { startFeed } from './feed.js';
-import { checkHelper, initPanel, openPanel, renderPanel, initNotifyButton, notify, currentPanel, LABELS } from './controls.js';
+import { probeOnLoad, initPanel, openPanel, renderPanel, initNotifyButton, notify, currentPanel, LABELS } from './controls.js';
 import { placeAll, notificationsFor, needsAttention, tagLabel, fmtAge } from './state.js';
 import { meetingSeat, seniorDeskPosition, MEETING_JUNIORS, MEETING_TABLES } from './layout.js';
 import { isStuck, isSlow, clockSkew, trayOrder } from './triage.js';
@@ -69,7 +69,7 @@ initPanel({
   refresh: () => feed.refresh(),
 });
 initNotifyButton();
-checkHelper().then(renderPanel);
+probeOnLoad().then(renderPanel);
 
 // N / my in-tray: open the longest-waiting of my agents and glide the camera to it.
 let camBefore = null;
@@ -118,6 +118,7 @@ function update(next) {
   data = next;
   skew = clockSkew(next.now, next.receivedAt ?? Date.now());
   const { me, people, agents, doneToday } = data, now = serverNow();
+  if (agents.length) $('first-run')?.remove();   // the first agent arrived: no more first-run card
   const { plan, targets, seniorOverflow, breakOverflow } = placeAll(people, agents, tables);
   const zones = new Map(), flags = new Map();
   for (const a of agents) { zones.set(a.key, targets.get(a.key).zone); flags.set(a.key, { stuck: isStuck(a, now), slow: isSlow(a, now) }); }
@@ -187,7 +188,7 @@ function update(next) {
   updateJam(next.music, now); jukebox.setOn(jamOn()); jukebox.setNowPlaying(nowPlaying(), now);
   jukebox.setNotes(notesOn(nowPlaying(), jamOn(), spotifyLinked()));
 
-  signs.seniors.element.textContent = `🧑‍💼 Senior devs & directors (${counts.waiting} waiting)`;
+  signs.seniors.element.textContent = `🧑‍💼 Leads (${counts.waiting} waiting)`;
   signs.floor.element.textContent = `💻 Dev floor (${counts.working})`;
   signs.meeting.element.textContent = `🤝 Meeting room (${counts.meeting})`;
   signs.breakRoom.element.textContent = `☕ Break room (${counts.onBreak})` + (breakOverflow ? ` +${breakOverflow}` : '');

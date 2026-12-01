@@ -1,5 +1,5 @@
 #!/bin/bash
-# Virtual Office helper installer. Run it from the unzipped rivo-office-helper folder.
+# Virtual Office helper installer. Run it from the unzipped virtual-office-helper folder.
 # Test hooks: RVO_INSTALL_ROOT, RVO_LAUNCH_DIR, RVO_SKIP_LAUNCHCTL=1, RVO_SKIP_NETCHECK=1,
 # RVO_CLAUDE_SETTINGS (Claude Code settings.json path), RVO_SKIP_STATUSLINE=1.
 set -euo pipefail
@@ -29,6 +29,18 @@ CLAUDE_DIR="$(dirname "$CLAUDE_BIN")"
 [ -f "$HERE/config.json" ] || die "config.json is missing next to install.sh. Download the helper again from the office."
 HUB="$("$PYTHON3" -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["hub"].rstrip("/"))' "$HERE/config.json")" \
   || die "config.json is not valid. Download the helper again from the office."
+
+# The helper only works with an https:// office (http:// only for localhost while developing). Check that
+# here, before the connect code goes out and the Mac's new key comes back unencrypted over the network.
+HUB_ORIGIN="$("$PYTHON3" -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import rivo_local; print(rivo_local.hub_origin_of(sys.argv[2]) or "")' "$HERE" "$HUB")" \
+  || die "Could not check the office address in config.json. Download the helper again from the office."
+if [ -z "$HUB_ORIGIN" ]; then
+  die "This office's address is $HUB, which is not encrypted (plain http:// on the network). Connecting would
+send your connect code and this Mac's new key in the clear, and the helper only works with an https://
+office anyway. Ask whoever runs the office to put it on HTTPS (see \"HTTPS\" in the README) and set
+APP_URL to the https:// address, then download the helper again."
+fi
+case "$HUB_ORIGIN" in https://*) CURL_PROTO="=https" ;; *) CURL_PROTO="=http" ;; esac
 
 # The helper reports with this same Python: check it can reach the office over HTTPS (python.org
 # builds ship without CA certificates until "Install Certificates.command" has been run).
@@ -80,7 +92,7 @@ printf "This Mac connects as '%s'\n" "$DEVICE_NAME"
 RC=0
 RESPONSE="$(CODE="$CODE" DEVICE_NAME="$DEVICE_NAME" "$PYTHON3" -I -c \
   'import json,os; print(json.dumps({"code": os.environ["CODE"], "device_name": os.environ["DEVICE_NAME"]}))' \
-  | curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  | curl -sS --proto "$CURL_PROTO" --fail-with-body -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' \
       --data-binary @- "$HUB/api/v1/pair" 2>/dev/null)" || RC=$?
 
 # 5. A refusal (422 and friends) shows the hub's own message

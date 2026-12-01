@@ -31,5 +31,7 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+        // Changed because someone else may know it: their sessions and remember-me cookies end, this one stays.
+        $user->signOutOtherSessions(request()->hasSession() ? request()->session()->getId() : null);
     }
 }

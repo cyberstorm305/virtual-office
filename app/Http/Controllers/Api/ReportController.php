@@ -52,6 +52,10 @@ class ReportController extends Controller
     private function recordTokenDays(Device $device, ?array $usage, array $history, ?string $machineKey, Carbon $today): void
     {
         $machine = TokenHistory::machineFor($device, $machineKey);
+        // A machine key comes straight from the report, so a token that rotates it would add rows forever.
+        if (! TokenHistory::mayRecordFor($device->user_id, $machine, TokenHistory::machineFor($device, null))) {
+            return;
+        }
         if ($machineKey !== null) {
             TokenHistory::adoptNameRows($device->user_id, $device->name, $machine);
         }

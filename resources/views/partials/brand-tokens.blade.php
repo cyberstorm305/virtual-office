@@ -7,8 +7,9 @@
     --panel: #ffffff;
     --panel-border: #e5e7eb;
     --text: #0a1c26;
-    --muted: #6b7280;
+    --muted: #5b6370;
     --accent: #19a09b;
+    --link: #0f766e;   /* text links: the button teal is only 3.2:1 on white */
     --accent-text: #0a1c26;
     --input-bg: #ffffff;
     --input-border: #d1d5db;
@@ -25,6 +26,7 @@
         --text: #ffffff;
         --muted: #9ca3af;
         --accent: #75e6e2;
+        --link: #75e6e2;
         --accent-text: #0a1c26;
         --input-bg: #0a1c26;
         --input-border: #1f4252;

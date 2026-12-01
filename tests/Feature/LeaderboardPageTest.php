@@ -36,12 +36,18 @@ it('ranks this week with position, tokens and share', function () {
     $this->actingAs($me)->get('/leaderboard')->assertSee('750k')->assertSee('250k')->assertSee('75%')->assertSee('25%')->assertSee('2.');
 });
 
-it('labels the current week Mon to today and has no next link', function () {
+/** "This week (Mon 30 Nov – today)" for the week the test clock is in. */
+function thisWeekLabel(): string
+{
+    return 'This week ('.now()->startOfWeek()->format('D j M').' – today)';
+}
+
+it('labels the current week "This week (Mon <date> – today)" and has no next link', function () {
     $this->travelTo(now()->setTimezone('UTC')->next('Wednesday')->setTime(12, 0));
     $me = member();
 
     $this->actingAs($me)->get('/leaderboard')->assertOk()
-        ->assertSee('Mon–Wed')
+        ->assertSee(thisWeekLabel())
         ->assertSee('No tokens yet this week.')
         ->assertSee('aria-label="Previous week"', false)
         ->assertDontSee('aria-label="Next week"', false);
@@ -67,7 +73,7 @@ it('clamps future and garbage weeks to the current one', function () {
     $me = member();
 
     foreach (['2099-01-05', 'garbage', '', '2026-13-45'] as $w) {
-        $this->actingAs($me)->get('/leaderboard?week='.urlencode($w))->assertOk()->assertSee('Mon–Wed');
+        $this->actingAs($me)->get('/leaderboard?week='.urlencode($w))->assertOk()->assertSee(thisWeekLabel());
     }
 });
 
@@ -78,4 +84,9 @@ it('is hidden when the setting is off', function () {
     OfficeSetting::put('leaderboard', ['enabled' => false]);
     $this->actingAs($me)->get('/leaderboard')->assertNotFound();
     $this->actingAs($me)->get('/history')->assertOk()->assertDontSee('>Leaderboard</a>', false);
+});
+
+it('labels the current week the same way on a Monday', function () {
+    $this->travelTo(now()->setTimezone('UTC')->next('Monday')->setTime(9, 0));
+    $this->actingAs(member())->get('/leaderboard')->assertOk()->assertSee(thisWeekLabel());
 });

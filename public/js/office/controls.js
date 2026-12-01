@@ -6,7 +6,14 @@ import { PRODUCT_NAME } from './grouping.js';
 export const HELPER = 'http://localhost:7777';
 export let helperAvailable = false;
 
-// The helper answers /health only on the Mac it runs on; 1.5 s is plenty for loopback.
+// Only browsers that have paired a Mac (or found its helper) probe localhost on page load. Everyone else
+// would just get a console error, and on an https hub maybe a "local network access" prompt.
+export const PAIRED_KEY = 'vo.helperPaired';
+function storage() { try { return globalThis.localStorage ?? null; } catch { return null; } }
+export function helperPaired() { try { return storage()?.getItem(PAIRED_KEY) === '1'; } catch { return false; } }
+export function markHelperPaired() { try { storage()?.setItem(PAIRED_KEY, '1'); } catch { /* storage off */ } }
+
+// The helper answers /health only on the Mac it runs on; 1.5 s is plenty for loopback. Errors are swallowed.
 let checkedAt = 0;
 export async function checkHelper(maxAgeMs = 0) {
   if (maxAgeMs && Date.now() - checkedAt < maxAgeMs) return helperAvailable;
@@ -15,8 +22,12 @@ export async function checkHelper(maxAgeMs = 0) {
     const r = await fetch(`${HELPER}/health`, { signal: AbortSignal.timeout(1500), cache: 'no-store' });
     helperAvailable = r.ok && (await r.json()).ok === true;
   } catch { helperAvailable = false; }
+  if (helperAvailable) markHelperPaired();
   return helperAvailable;
 }
+
+// Page load: probe only on a browser that has paired before. Opening one of your own agents probes anyway.
+export function probeOnLoad() { return helperPaired() ? checkHelper() : Promise.resolve(false); }
 
 export const LABELS = { waiting: 'Waiting on you', blocked: 'Blocked: needs you', idle: 'Your turn', busy: 'Working', done: 'Done', stopped: 'Stopped', unknown: 'Unknown' };
 export function panelLabels(a) {
@@ -56,7 +67,7 @@ export function openPanel(key) {
   panelKey = key; setMsg(''); setBusy(false);
   renderPanel();
   if (!$('dlg').open) $('dlg').showModal();
-  checkHelper(10000).then(renderPanel);   // the helper may have started since the page loaded
+  if (ctx.agent(key).mine) checkHelper(10000).then(renderPanel);   // my agent: the helper may be on this Mac
 }
 
 // Re-render the open panel after a feed update (state, labels, buttons); the message stays.

@@ -35,11 +35,11 @@
         .badge.on { color: var(--ok); border-color: var(--ok); }
         .actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .actions form { margin: 0; }
-        input[type=email], input[type=text], select, input[readonly] {
+        input[type=email], input[type=text], input[type=password], select, input[readonly] {
             padding: 10px 12px; font: inherit; font-size: .9rem; color: var(--text); background: var(--input-bg);
             border: 1px solid var(--input-border); border-radius: 10px; min-width: 0;
         }
-        input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .btn {
             padding: 9px 14px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
             color: var(--accent-text); background: var(--accent); border: 0; border-radius: 10px;
@@ -61,7 +61,7 @@
         .hint { font-size: .8rem; color: var(--muted); margin: 0; }
         .stack { display: grid; gap: 14px; }
         .stack label { font-size: .85rem; font-weight: 600; }
-        .stack label input[type=text], .stack label select { width: 100%; max-width: 420px; margin-top: 6px; }
+        .stack label input[type=text], .stack label input[type=password], .stack label select { display: block; width: 100%; max-width: 420px; margin-top: 6px; font-weight: 400; }
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
         .card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; padding: 14px 16px; }
         .card .big { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
@@ -71,6 +71,10 @@
         table.list td { padding: 9px 8px; border-bottom: 1px solid var(--panel-border); vertical-align: top; }
         table.list a { color: var(--text); font-weight: 600; }
         .table-wrap { overflow-x: auto; }
+        .codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; list-style: none; margin: 0 0 14px; padding: 10px 12px;
+            background: var(--code-bg); border: 1px solid var(--panel-border); border-radius: 10px; font-size: .9rem; }
+        .codes code { white-space: nowrap; }
+        code { overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
@@ -84,20 +88,12 @@
         </header>
         @if (auth()->check() && auth()->user()->two_factor_confirmed_at !== null)
             <nav class="settings" aria-label="Account">
-                <a href="{{ route('office') }}" @if (request()->routeIs('office')) aria-current="page" @endif>Office</a>
+                <a href="{{ auth()->user()->skipsConnect() ? route('office') : route('office', ['look' => 1]) }}" @if (request()->routeIs('office')) aria-current="page" @endif>Office</a>
                 <a href="{{ route('history') }}" @if (request()->routeIs('history')) aria-current="page" @endif>History</a>
                 @if (\App\Support\TokenHistory::leaderboardEnabled())
                     <a href="{{ route('leaderboard') }}" @if (request()->routeIs('leaderboard')) aria-current="page" @endif>Leaderboard</a>
                 @endif
-                <a href="{{ route('settings.macs') }}" @if (request()->routeIs('settings.macs')) aria-current="page" @endif>My Macs</a>
-                <a href="{{ route('settings.profile') }}" @if (request()->routeIs('settings.profile')) aria-current="page" @endif>My profile</a>
-                <a href="{{ route('settings.avatar') }}" @if (request()->routeIs('settings.avatar')) aria-current="page" @endif>My avatar</a>
-                @if (auth()->user()->is_admin)
-                    <a href="{{ route('admin.people') }}" @if (request()->routeIs('admin.people')) aria-current="page" @endif>People</a>
-                    <a href="{{ route('admin.music') }}" @if (request()->routeIs('admin.music*')) aria-current="page" @endif>Office music</a>
-                    <a href="{{ route('admin.office') }}" @if (request()->routeIs('admin.office')) aria-current="page" @endif>Office settings</a>
-                @endif
-                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Log out</button></form>
+                @include('partials.account-links')
             </nav>
         @endif
         @yield('content')

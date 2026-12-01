@@ -41,6 +41,8 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::put('/settings/avatar', [AvatarController::class, 'update'])->name('settings.avatar.update');
     Route::get('/settings/profile', [ProfileController::class, 'show'])->name('settings.profile');
     Route::put('/settings/profile', [ProfileController::class, 'update'])->name('settings.profile.update');
+    Route::post('/settings/recovery-codes', [ProfileController::class, 'showRecoveryCodes'])->middleware('throttle:6,1')->name('settings.recovery-codes');
+    Route::post('/settings/recovery-codes/regenerate', [ProfileController::class, 'regenerateRecoveryCodes'])->middleware('throttle:6,1')->name('settings.recovery-codes.regenerate');
     Route::get('/history', [HistoryController::class, 'show'])->name('history');
     Route::get('/leaderboard', [LeaderboardController::class, 'show'])->name('leaderboard');
     Route::get('/music/qr.svg', MusicQrController::class)->name('music.qr');
@@ -82,6 +84,7 @@ Route::post('/invite/{token}', [InvitationController::class, 'accept'])->middlew
 Route::prefix('admin')->name('admin.')->middleware(['auth', '2fa', 'admin'])->group(function () {
     Route::get('people', [PeopleController::class, 'index'])->name('people');
     Route::post('invites', [PeopleController::class, 'invite'])->name('invites.store');
+    Route::delete('invites/{invitation}', [PeopleController::class, 'cancelInvite'])->name('invites.destroy');
     Route::patch('people/{user}/name', [PeopleController::class, 'rename'])->name('people.rename');
     Route::delete('people/{user}', [PeopleController::class, 'destroy'])->name('people.destroy');
     Route::delete('devices/{device}', [DeviceController::class, 'destroy'])->name('devices.destroy');

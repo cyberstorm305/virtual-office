@@ -11,7 +11,8 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts
 FROM dunglas/frankenphp:1-php8.4-bookworm
 
 RUN install-php-extensions pdo_sqlite pdo_mysql intl zip opcache bcmath pcntl \
-    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf 'post_max_size = 1M\nupload_max_filesize = 1M\nexpose_php = Off\n' > "$PHP_INI_DIR/conf.d/zz-office.ini"
 
 # Run as an ordinary user that may still bind ports 80 and 443.
 RUN useradd --create-home --uid 1000 office \

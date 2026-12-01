@@ -78,8 +78,14 @@ The helper and browser notifications work best over HTTPS. Choose one of these:
   `SERVER_NAME=office.example.com` and `APP_URL=https://office.example.com`. Then publish ports 80 and 443
   with `HTTP_PORT=80 HTTPS_PORT=443 docker compose up -d`. Caddy gets and renews the certificate itself.
 - **Use your own proxy**, such as nginx, Traefik or Cloudflare Tunnel. Keep `SERVER_NAME=":80"` and point
-  the proxy at port 8080. Set `APP_URL` to the public https address and `TRUSTED_PROXIES=*`.
-- **Stay on plain HTTP** on a trusted local network.
+  the proxy at port 8080. Set `APP_URL` to the public https address and `TRUSTED_PROXIES` to the proxy's
+  address (for example `TRUSTED_PROXIES=127.0.0.1`, or the Docker network's range such as `172.16.0.0/12`).
+  Publish port 8080 on the loopback address only, with `HTTP_PORT=127.0.0.1:8080 docker compose up -d`, so
+  nobody can skip the proxy and send their own `X-Forwarded-For` header past the sign-in rate limits. Only
+  use `TRUSTED_PROXIES=*` when port 8080 is reachable from the proxy and nothing else. The hub refuses request
+  bodies over 1 MB; give your proxy the same limit (nginx: `client_max_body_size 1m;`).
+- **Stay on plain HTTP** on a trusted local network, for trying the office out. The Mac helper needs an
+  `https://` address (or `http://localhost`), so its installer refuses a plain-http office on the network.
 
 Set `APP_URL` before anyone connects a Mac, because each helper download is given that address.
 
@@ -124,6 +130,9 @@ touch database/database.sqlite && php artisan migrate
 php artisan serve
 ```
 
+- `.env.example` ships with the safe production defaults `APP_ENV=production` and `APP_DEBUG=false`.
+  For development, set `APP_ENV=local` and `APP_DEBUG=true` in your `.env` (the demo seeder and
+  `/demo-login` below need `local`). Never run a reachable hub with those two settings.
 - Run `php artisan db:seed --class=DemoOfficeSeeder` to fill a demo office, then sign in at `/demo-login`.
   Both only work in the local environment.
 - To run the tests:

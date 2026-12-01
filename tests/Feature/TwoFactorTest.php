@@ -109,6 +109,7 @@ it('does not challenge a user whose 2FA is enabled but unconfirmed', function ()
 it('answers JSON requests from unconfirmed users with 403', fn () => $this->actingAs(User::factory()->create())->getJson('/')->assertForbidden());
 
 it('gives the same forgot-password answer for unknown and known emails', function () {
+    config(['office.mail_enabled' => true]);
     Notification::fake();
     $known = User::factory()->create();
     $a = $this->from('/forgot-password')->post('/forgot-password', ['email' => $known->email]);

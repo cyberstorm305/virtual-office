@@ -29,8 +29,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password-email', fn (Request $request) => Limit::perMinute(5)->by('password-email|'.$request->ip()));
         RateLimiter::for('report', fn (Request $request) => Limit::perMinute(60)->by('report|'.$request->user()?->id));
 
+        // Every absolute link (password-reset and invite emails above all) is built from APP_URL, never from
+        // the request's Host or X-Forwarded-Host, which a caller can forge to point a reset link at their site.
         // Behind a proxy that ends HTTPS, links must still be https. Plain-http installs (a LAN) stay http.
-        if (str_starts_with((string) config('app.url'), 'https://')) {
+        $root = rtrim((string) config('app.url'), '/');
+        if ($root !== '') {
+            URL::forceRootUrl($root);
+        }
+        if (str_starts_with($root, 'https://')) {
             URL::forceScheme('https');
         }
     }

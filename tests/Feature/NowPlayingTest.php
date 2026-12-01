@@ -498,3 +498,19 @@ it('tells the feed whether a Spotify account is linked', function () {
     NowPlaying::forget();
     expect(npFeed($u)['music']['spotify'])->toBeFalse();
 });
+
+it('gives Docker-first Spotify setup steps, with the non-Docker route as a footnote', function () {
+    config(['services.spotify.client_id' => null]);
+    $html = $this->actingAs(npAdmin())->get('/admin/music')->assertOk()
+        ->assertSee('office.env')
+        ->assertSee('docker compose up -d')
+        ->assertSee('Not using Docker?')
+        ->getContent();
+    // The Docker step comes first; config:cache only appears in the footnote after it.
+    expect(strpos($html, 'docker compose up -d'))->toBeLessThan(strpos($html, 'Not using Docker?'))
+        ->and(strpos($html, 'Not using Docker?'))->toBeLessThan(strpos($html, 'config:cache'));
+});
+
+it('lets long code wrap so the music page does not scroll sideways on phones', function () {
+    $this->actingAs(npAdmin())->get('/admin/music')->assertOk()->assertSee('code { overflow-wrap: anywhere; }', false);
+});

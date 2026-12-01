@@ -5,7 +5,7 @@ import { startFeed } from './feed.js';
 import { notificationsFor, fmtAge } from './state.js';
 import { clockSkew, fmtDur } from './triage.js';
 import { groupByCompany, officeCounts, companyIconSrc, PRODUCT_NAME } from './grouping.js';
-import { checkHelper, initPanel, openPanel, renderPanel, initNotifyButton, notify, currentPanel } from './controls.js';
+import { probeOnLoad, initPanel, openPanel, renderPanel, initNotifyButton, notify, currentPanel } from './controls.js';
 import { initTray } from './tray.js';
 import { initSound, chime, ding } from './sound.js';
 import { renderGauge, renderUsageLine } from './gauge.js';
@@ -41,7 +41,7 @@ initPanel({
 });
 initNotifyButton();
 initSound();
-checkHelper().then(renderPanel);
+probeOnLoad().then(renderPanel);
 initTray({ agents: () => data.agents, me: () => data.me, current: currentPanel, open: openPanel, focus() {}, restore() {} });
 
 function companyIcon(company) {
@@ -165,6 +165,7 @@ function renderLeaderboard(lb) {
 }
 
 function update(feedData) {
+  if (feedData.agents?.length) $('first-run')?.remove();   // the first agent arrived: no more first-run card
   const { me, people, agents, doneToday, now, receivedAt } = feedData;
   data = { me, people, agents, doneToday, sharedPlan: !!feedData.sharedPlan };
   skew = clockSkew(now, receivedAt);

@@ -13,6 +13,9 @@ class PairingCodes
 
     public const TTL_MINUTES = 15;
 
+    /** Shown and stored as VO-XXXX-XXXX. The older RVO- prefix is still accepted when typed. */
+    public const PREFIX = 'VO';
+
     /** Issue a new code for the user, invalidating their previous unused codes. */
     public static function generate(User $user): string
     {
@@ -28,7 +31,7 @@ class PairingCodes
             for ($i = 0; $i < 8; $i++) {
                 $chars .= self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)];
             }
-            $code = 'RVO-'.substr($chars, 0, 4).'-'.substr($chars, 4);
+            $code = self::PREFIX.'-'.substr($chars, 0, 4).'-'.substr($chars, 4);
 
             try {
                 PairingCode::create([
@@ -46,11 +49,13 @@ class PairingCodes
         throw new \RuntimeException('Could not generate a unique pairing code.');
     }
 
-    /** Loose input ("rvo 7f3k 9qpa", "7F3K9QPA") to canonical form, or null if malformed. */
+    /** Loose input ("vo 7f3k 9qpa", "RVO-7F3K-9QPA", "7F3K9QPA") to canonical form, or null if malformed. */
     public static function normalise(string $raw): ?string
     {
         $clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $raw) ?? '');
-        if (strlen($clean) === 11 && str_starts_with($clean, 'RVO')) {
+        if (strlen($clean) === 10 && str_starts_with($clean, 'VO')) {
+            $clean = substr($clean, 2);
+        } elseif (strlen($clean) === 11 && str_starts_with($clean, 'RVO')) {
             $clean = substr($clean, 3);
         }
 
@@ -58,7 +63,7 @@ class PairingCodes
             return null;
         }
 
-        return 'RVO-'.substr($clean, 0, 4).'-'.substr($clean, 4);
+        return self::PREFIX.'-'.substr($clean, 0, 4).'-'.substr($clean, 4);
     }
 
     public static function hash(string $code): string

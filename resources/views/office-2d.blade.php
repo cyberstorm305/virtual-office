@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap">
 <style>
   :root {
-    --bg: #f3f4f6; --card: #ffffff; --ink: #0a1c26; --muted: #6b7280; --line: #dfe3e8;
-    --red: #c83a33; --red-bg: #fdecea; --amber: #a86500; --amber-bg: #fdf1dc;
+    --bg: #f3f4f6; --card: #ffffff; --ink: #0a1c26; --muted: #5b6370; --line: #dfe3e8;
+    --red: #b42f29; --red-bg: #fdecea; --amber: #8f5600; --amber-bg: #fdf1dc;
     --green: #1f7a4d; --green-bg: #e3f3ea; --grey-bg: #e9ecef;
     --teal-a: #19a09b; --teal-b: #19a09b;
   }
@@ -76,7 +76,7 @@
   .company { border-top: 3px solid var(--accent); padding-top: 10px; }
   .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
   .person { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-  .person.away { opacity: .8; }
+  .person.away { background: color-mix(in srgb, var(--card) 55%, var(--bg)); border-style: dashed; }
   .p-head { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .p-name { font-weight: 700; }
   .you { font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--teal-a); color: #0a1c26; }
@@ -89,7 +89,7 @@
            border-left: 4px solid var(--muted); border-radius: 10px; padding: 7px 10px; }
   .agent.needs { border-left-color: var(--red); }
   .agent.busy { border-left-color: var(--green); }
-  .agent.parked, .agent.offline { opacity: .8; }
+  .agent.parked, .agent.offline { background: transparent; border-style: dashed; border-left-style: solid; }
   .agent.mine { cursor: pointer; }
   .agent.mine:hover { border-color: var(--teal-a); }
   .agent.stuck .chip { box-shadow: 0 0 0 2px var(--red); background: var(--red-bg); color: var(--red); }
@@ -134,6 +134,7 @@
   .card.lb .lb-title::after { content: " ›"; color: var(--muted); }
   .card.lb ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 18px; }
   .card.lb li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .card.lb li.muted { border-bottom: 0; }
   .card.lb .lb-rank { color: var(--teal-a); font-weight: 700; width: 1.2em; }
   .card.lb .lb-name { font-weight: 600; word-break: break-word; }
   .card.lb .lb-tok { margin-left: auto; font-weight: 600; white-space: nowrap; }
@@ -148,21 +149,16 @@
   <span class="meta" id="meta" aria-live="polite">Loading…</span>
   <button type="button" id="mute" aria-pressed="false" title="Sound cues for your own agents">🔊 Sound on</button>
   <button type="button" id="notify">🔔 Turn on notifications</button>
-  <nav aria-label="Account">
-    <a href="{{ route('office') }}" id="view-switch">3D view</a>
-    <a href="{{ route('settings.macs') }}">My Macs</a>
-    <a href="{{ route('settings.avatar') }}">My avatar</a>
-    @if (auth()->user()->is_admin)
-      <a href="{{ route('admin.people') }}">Admin</a>
-    @endif
-    <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Log out</button></form>
-  </nav>
+  @include('partials.office-nav', ['switchTo' => 'office'])
 </header>
 <div id="error" class="error" hidden></div>
 <main>
+  @include('partials.first-run')
   <section class="card jam" id="jam" aria-label="Office music" hidden><div class="j-row" id="jam-row" hidden></div><div class="j-np" id="jam-np" hidden></div></section>
   <section class="card gauge" id="gauge" aria-label="Claude usage" hidden></section>
-  <a class="card lb" id="leaderboard" href="{{ route('leaderboard') }}" aria-label="Weekly token leaderboard" hidden><h2 class="lb-title"></h2><ol class="lb-rows"></ol></a>
+  @if (\App\Support\TokenHistory::leaderboardEnabled())
+    <a class="card lb" id="leaderboard" href="{{ route('leaderboard') }}" aria-label="Weekly token leaderboard" hidden><h2 class="lb-title"></h2><ol class="lb-rows"></ol></a>
+  @endif
   <section class="card" aria-labelledby="done-title">
     <h2 id="done-title">Done today ✓</h2>
     <p class="muted" id="done-empty">Nothing finished yet today.</p>

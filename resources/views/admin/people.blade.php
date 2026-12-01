@@ -4,6 +4,7 @@
 @section('heading', 'People')
 
 @section('content')
+    <style>.actions summary::-webkit-details-marker, .actions summary::marker { display: none; content: ''; }</style>
     @foreach (['invite_url' => 'Invite link (valid 7 days, single use)', 'reset_url' => 'Password reset link'] as $key => $label)
         @if (session($key))
             <section class="panel flash">
@@ -20,6 +21,10 @@
         <section class="panel flash"><p class="hint" style="color:var(--text)">{{ session('status') }}</p></section>
     @endif
 
+    @if (session('error'))
+        <section class="panel flash err" role="alert"><p class="error" style="margin:0">{{ session('error') }}</p></section>
+    @endif
+
     @error('name', 'rename')
         <section class="panel flash"><p class="error">{{ $message }}</p></section>
     @enderror
@@ -28,8 +33,8 @@
         <h2>Invite someone</h2>
         <form method="POST" action="{{ route('admin.invites.store') }}" class="invite">
             @csrf
-            <input type="email" name="email" value="{{ old('email') }}" placeholder="name@company.com" required maxlength="255" aria-label="Email">
-            <select name="company_id" aria-label="Company" required>
+            <input type="email" name="email" value="{{ old('email') }}" placeholder="name@example.com" required maxlength="255" aria-label="Email">
+            <select name="company_id" aria-label="Team" required>
                 @foreach ($companies as $company)
                     <option value="{{ $company->id }}" @selected(old('company_id') == $company->id)>{{ $company->name }}</option>
                 @endforeach
@@ -39,6 +44,25 @@
         @error('email') <p class="error">{{ $message }}</p> @enderror
         @error('company_id') <p class="error">{{ $message }}</p> @enderror
     </section>
+
+    @if ($invitations->isNotEmpty())
+        <section class="panel">
+            <h2>Pending invites</h2>
+            @foreach ($invitations as $invitation)
+                <div class="row">
+                    <div class="who">
+                        <div class="name">{{ $invitation->email }}</div>
+                        <div class="email">{{ $invitation->company?->name }} · expires {{ $invitation->expires_at->diffForHumans() }}</div>
+                    </div>
+                    <form method="POST" action="{{ route('admin.invites.destroy', $invitation) }}" onsubmit="return confirm('Cancel this invite? Its link will stop working.')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn danger">Cancel invite</button>
+                    </form>
+                </div>
+            @endforeach
+        </section>
+    @endif
 
     @foreach ($companies as $company)
         <section class="panel">
@@ -52,7 +76,7 @@
                     <span class="badge {{ $person->two_factor_confirmed_at ? 'on' : '' }}">2FA {{ $person->two_factor_confirmed_at ? 'on' : 'off' }}</span>
                     <div class="actions">
                         <details>
-                            <summary class="btn ghost" style="cursor:pointer">Rename</summary>
+                            <summary class="btn ghost" style="cursor:pointer;list-style:none">Rename</summary>
                             <form method="POST" action="{{ route('admin.people.rename', $person) }}" class="invite">
                                 @csrf
                                 @method('PATCH')
@@ -60,19 +84,26 @@
                                 <button type="submit" class="btn">Save</button>
                             </form>
                         </details>
-                        <form method="POST" action="{{ route('admin.people.reset-link', $person) }}">
-                            @csrf
-                            <button type="submit" class="btn ghost">Reset link</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.people.reset-2fa', $person) }}" onsubmit="return confirm('Reset two-factor for this person? They must set it up again.')">
-                            @csrf
-                            <button type="submit" class="btn ghost">Reset 2FA</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.people.destroy', $person) }}" onsubmit="return confirm('Remove this person? This cannot be undone.')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn danger">Remove</button>
-                        </form>
+                        @if ($person->canBeResetBy(auth()->user()))
+                            <form method="POST" action="{{ route('admin.people.reset-link', $person) }}">
+                                @csrf
+                                <button type="submit" class="btn ghost">Reset link</button>
+                            </form>
+                            @if ($person->two_factor_secret !== null)
+                                <form method="POST" action="{{ route('admin.people.reset-2fa', $person) }}" onsubmit="return confirm('Reset two-factor for this person? They must set it up again.')">
+                                    @csrf
+                                    <button type="submit" class="btn ghost">Reset 2FA</button>
+                                </form>
+                            @endif
+                        @endif
+                        {{-- Nobody can remove themselves or the office owner, and only the owner can remove an admin. --}}
+                        @if (! $person->is(auth()->user()) && $person->id !== auth()->user()->workspace?->owner_id && $person->adminRightsRemovableBy(auth()->user()))
+                            <form method="POST" action="{{ route('admin.people.destroy', $person) }}" onsubmit="return confirm('Remove this person? This cannot be undone.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn danger">Remove</button>
+                            </form>
+                        @endif
                     </div>
                 </div>
                 @foreach ($person->devices as $device)

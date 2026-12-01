@@ -19,6 +19,7 @@ class PeopleController extends Controller
     {
         return view('admin.people', [
             'companies' => Company::with(['users' => fn ($q) => $q->orderBy('name'), 'users.devices'])->orderBy('id')->get(),
+            'invitations' => Invitation::with('company')->whereNull('accepted_at')->where('expires_at', '>', now())->orderBy('expires_at')->get(),
         ]);
     }
 
@@ -41,6 +42,17 @@ class PeopleController extends Controller
         return redirect()->route('admin.people')->with('invite_url', $url);
     }
 
+    /** Withdraw an invite that has not been used yet (sent to the wrong address, pasted in the wrong chat). */
+    public function cancelInvite(Invitation $invitation)
+    {
+        if ($invitation->accepted_at !== null) {
+            return $this->refuse('That invite has already been used.');
+        }
+        $invitation->delete();
+
+        return redirect()->route('admin.people')->with('status', 'Cancelled the invite for '.$invitation->email.'.');
+    }
+
     public function rename(RenameRequest $request, User $user)
     {
         $user->forceFill(['name' => $request->validated('name')])->save();
@@ -50,8 +62,15 @@ class PeopleController extends Controller
 
     public function destroy(Request $request, User $user)
     {
-        abort_if($user->is($request->user()), 422, 'You cannot remove yourself.');
-        abort_if($user->workspace->owner_id === $user->id, 422, 'You cannot remove the office owner.');
+        if ($user->is($request->user())) {
+            return $this->refuse('You cannot remove yourself.');
+        }
+        if ($user->workspace->owner_id === $user->id) {
+            return $this->refuse('You cannot remove the office owner.');
+        }
+        if (! $user->adminRightsRemovableBy($request->user())) {
+            return $this->refuse('Only the office owner can remove an admin.');
+        }
 
         $removed = DB::transaction(function () use ($user) {
             // Lock the admin rows so two concurrent removals cannot leave zero admins.
@@ -62,6 +81,8 @@ class PeopleController extends Controller
             }
 
             $user->signOutEverywhere();
+            // Their unused invites go with them: nobody is left to vouch for whoever opens the link.
+            Invitation::where('invited_by', $user->id)->whereNull('accepted_at')->delete();
             // Through Eloquent so Device::deleting removes each device's tokens.
             $user->devices->each->delete();
             $user->delete();
@@ -69,13 +90,17 @@ class PeopleController extends Controller
             return true;
         });
 
-        abort_unless($removed, 422, 'You cannot remove the last admin.');
+        if (! $removed) {
+            return $this->refuse('You cannot remove the last admin.');
+        }
 
         return redirect()->route('admin.people')->with('status', 'Removed '.$user->name.'.');
     }
 
-    public function resetLink(User $user)
+    public function resetLink(Request $request, User $user)
     {
+        $this->authorizeReset($request->user(), $user);
+
         $token = Password::createToken($user);
         $user->signOutEverywhere();
 
@@ -85,8 +110,10 @@ class PeopleController extends Controller
         );
     }
 
-    public function resetTwoFactor(User $user)
+    public function resetTwoFactor(Request $request, User $user)
     {
+        $this->authorizeReset($request->user(), $user);
+
         $user->forceFill([
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
@@ -95,5 +122,16 @@ class PeopleController extends Controller
         $user->signOutEverywhere();
 
         return redirect()->route('admin.people')->with('status', 'Two-factor reset for '.$user->name.'.');
+    }
+
+    /** A refused action goes back to the people page with the reason, not to a bare error page. */
+    private function refuse(string $message)
+    {
+        return redirect()->route('admin.people')->with('error', $message);
+    }
+
+    private function authorizeReset(User $actor, User $target): void
+    {
+        abort_unless($target->canBeResetBy($actor), 403, 'Only the office owner can reset an admin, and nobody can reset the owner here.');
     }
 }

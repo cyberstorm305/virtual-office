@@ -18,7 +18,7 @@
         <h2>Step 2 &middot; Run it and paste this code:</h2>
         <div class="copy">
             <input type="text" readonly id="code" value="" aria-label="Pairing code" aria-live="polite"
-                   style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.8rem;font-weight:700;letter-spacing:.08em;text-align:center">
+                   style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(1.1rem,6vw,1.8rem);font-weight:700;letter-spacing:.08em;text-align:center;width:100%">
             <button type="button" class="btn" id="copy">Copy</button>
         </div>
         <p id="copyhint" class="hint" style="margin-top:8px" aria-live="polite"></p>
@@ -63,6 +63,8 @@
                         if (d.connected) {
                             stop();
                             stateEl.textContent = 'Connected! Opening the office...';
+                            // This browser now has a Mac: the office may look for its helper on localhost.
+                            try { localStorage.setItem('vo.helperPaired', '1'); } catch (e) {}
                             window.location.href = @json(route('office'));
                         }
                     })

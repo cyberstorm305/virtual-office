@@ -87,6 +87,7 @@ class OfficeSettingsController extends Controller
         $make = $request->boolean('admin');
         abort_if(! $make && $user->id === $request->user()->workspace->owner_id, 422, 'The office owner is always an admin.');
         abort_if(! $make && $user->is($request->user()), 422, 'You cannot remove your own admin rights.');
+        abort_if(! $make && ! $user->adminRightsRemovableBy($request->user()), 403, 'Only the office owner can take admin rights away from an admin.');
         $user->forceFill(['is_admin' => $make])->save();
 
         return back()->with('status', $make ? "{$user->name} is now an admin." : "{$user->name} is no longer an admin.");

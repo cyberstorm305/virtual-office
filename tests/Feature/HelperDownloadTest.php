@@ -13,7 +13,7 @@ it('sends a 2FA user the helper zip with the hub url in config.json', function (
     config(['app.url' => 'https://office.example.test']);
 
     $response = $this->actingAs(member())->get('/download/helper.zip')->assertOk();
-    expect($response->headers->get('content-disposition'))->toContain('rivo-office-helper.zip');
+    expect($response->headers->get('content-disposition'))->toContain('virtual-office-helper.zip');
 
     $zip = new ZipArchive;
     expect($zip->open($response->baseResponse->getFile()->getPathname()))->toBeTrue();
@@ -24,15 +24,15 @@ it('sends a 2FA user the helper zip with the hub url in config.json', function (
 
     foreach (['rivo_helper.py', 'rivo_local.py', 'rivo_usage.py', 'rivo_statusline.py', 'install.sh', 'config.json', 'local/office3d.html',
         'local/index.html', 'local/vendor/three/three.module.js', 'local/vendor/three/SOURCE.txt'] as $entry) {
-        expect($names)->toContain("rivo-office-helper/$entry");
+        expect($names)->toContain("virtual-office-helper/$entry");
     }
     foreach ($names as $name) {
-        expect($name)->toStartWith('rivo-office-helper/')
+        expect($name)->toStartWith('virtual-office-helper/')
             ->not->toContain('__pycache__')
             ->not->toContain('tests/')
             ->not->toContain('test_');
     }
-    expect(json_decode($zip->getFromName('rivo-office-helper/config.json'), true))
+    expect(json_decode($zip->getFromName('virtual-office-helper/config.json'), true))
         ->toBe(['hub' => 'https://office.example.test']);
     $zip->close();
     @unlink($response->baseResponse->getFile()->getPathname());
@@ -60,11 +60,15 @@ it('leaves .DS_Store, .pyc files and dotfiles out of the zip', function () {
         $zip->close();
         @unlink($path);
 
-        expect($names)->toContain('rivo-office-helper/local/index.html')
-            ->not->toContain('rivo-office-helper/local/.DS_Store')
-            ->not->toContain('rivo-office-helper/local/stale.pyc')
-            ->not->toContain('rivo-office-helper/local/.hidden');
+        expect($names)->toContain('virtual-office-helper/local/index.html')
+            ->not->toContain('virtual-office-helper/local/.DS_Store')
+            ->not->toContain('virtual-office-helper/local/stale.pyc')
+            ->not->toContain('virtual-office-helper/local/.hidden');
     } finally {
         array_map('unlink', $junk);
     }
+});
+
+it('keeps product branding out of user-facing names and comments', function () {
+    expect(file_get_contents(app_path('Http/Middleware/NoIndex.php')))->not->toContain('marketing');
 });

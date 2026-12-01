@@ -22,7 +22,7 @@ it('lets someone without a Mac just look around, and remembers it for the sessio
         ->assertSee('Just look around for now')
         ->assertSee('href="'.e(route('office', ['look' => 1])).'"', false);
 
-    $this->get('/?look=1')->assertOk()->assertSee('Senior devs & directors');
+    $this->get('/?look=1')->assertOk()->assertSee('3D office: Leads', false);
     $this->get('/')->assertOk(); // a reload without ?look=1 doesn't bounce
 });
 
@@ -35,7 +35,7 @@ it('shows the same code to a second tab and a new one only on request', function
     $user = member();
     $this->actingAs($user);
     $first = $this->postJson('/connect/code')->assertOk()->json();
-    expect($first['code'])->toMatch('/^RVO-[A-Z2-9]{4}-[A-Z2-9]{4}$/')
+    expect($first['code'])->toMatch('/^VO-[A-Z2-9]{4}-[A-Z2-9]{4}$/')
         ->and($first['expiresIn'])->toBeGreaterThan(14 * 60)->toBeLessThanOrEqual(15 * 60);
 
     $this->travel(5)->minutes();
@@ -114,4 +114,13 @@ it('does not count another user\'s device as connected', function () {
 it('notes on the connect page that reinstalling brings in the last month of token history', function () {
     $this->actingAs(member())->get('/connect')->assertOk()
         ->assertSee('Installing or reinstalling the helper also brings in about the last month of your token history.');
+});
+
+it('marks this browser as paired once its Mac connects, so the office may look for the helper', function () {
+    $this->actingAs(member())->get('/connect')->assertOk()
+        ->assertSee("localStorage.setItem('vo.helperPaired', '1')", false);
+});
+
+it('sizes the pairing code to fit a phone screen', function () {
+    $this->actingAs(member())->get('/connect')->assertOk()->assertSee('font-size:clamp(1.1rem,6vw,1.8rem)', false);
 });

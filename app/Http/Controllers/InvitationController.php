@@ -76,7 +76,6 @@ class InvitationController extends Controller
 
     private function gone(): Response
     {
-        return response('This invitation is invalid, expired or already used.', 410)
-            ->header('Content-Type', 'text/plain; charset=UTF-8');
+        return response()->view('auth.invite-gone', [], 410);
     }
 }

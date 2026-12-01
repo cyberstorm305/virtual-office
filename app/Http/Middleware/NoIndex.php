@@ -11,7 +11,7 @@ class NoIndex
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        // Everything is private by default; the public marketing pages set their own header.
+        // Every page is private: keep the hub out of search engines unless a response says otherwise.
         if (! $response->headers->has('X-Robots-Tag')) {
             $response->headers->set('X-Robots-Tag', 'noindex');
         }

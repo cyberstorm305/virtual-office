@@ -7,6 +7,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Http\Middleware\EnsureTwoFactorNotConfirmed;
+use App\Http\Middleware\PasswordResetNeedsMail;
 use App\Http\Responses\GenericPasswordResetLinkResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -62,7 +63,7 @@ class FortifyServiceProvider extends ServiceProvider
             if (in_array($name, self::LOCKED_TWO_FACTOR_ROUTES, true)) {
                 $event->route->middleware(EnsureTwoFactorNotConfirmed::class);
             } elseif ($name === 'password.email') {
-                $event->route->middleware('throttle:password-email');
+                $event->route->middleware(['throttle:password-email', PasswordResetNeedsMail::class]);
             }
         });
 

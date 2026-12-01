@@ -133,17 +133,34 @@ it('removes a person and their sessions', function () {
     expect(DB::table('sessions')->where('user_id', $target->id)->count())->toBe(0);
 });
 
-it('refuses to remove yourself', function () {
+it('refuses to remove yourself, back on the people page with a message', function () {
     $me = admin();
-    $this->actingAs($me)->delete("/admin/people/{$me->id}")->assertStatus(422);
+    $this->actingAs($me)->from('/admin/people')->delete("/admin/people/{$me->id}")
+        ->assertRedirect('/admin/people')->assertSessionHas('error', 'You cannot remove yourself.');
     expect(User::find($me->id))->not->toBeNull();
+    $this->actingAs($me)->get('/admin/people')->assertSee('You cannot remove yourself.');
 });
 
-it('allows removing an admin when another admin remains', function () {
-    $a = admin();
+it('lets the owner remove another admin', function () {
+    $a = makeOwner(admin());
     $b = admin();
     $this->actingAs($a)->delete("/admin/people/{$b->id}")->assertRedirect('/admin/people');
     expect(User::find($b->id))->toBeNull();
+});
+
+it('does not let a plain admin remove another admin', function () {
+    makeOwner(admin());
+    $a = admin();
+    $b = admin();
+    sessionFor($b, 'b-session');
+
+    $this->actingAs($a)->from('/admin/people')->delete("/admin/people/{$b->id}")
+        ->assertRedirect('/admin/people')->assertSessionHas('error', 'Only the office owner can remove an admin.');
+
+    expect(User::find($b->id))->not->toBeNull()
+        ->and(DB::table('sessions')->where('user_id', $b->id)->count())->toBe(1);
+    expect($this->actingAs($a)->get('/admin/people')->getContent())
+        ->not->toContain('action="'.route('admin.people.destroy', $b).'"');
 });
 
 it('creates a reset link that opens the reset form', function () {
@@ -172,4 +189,180 @@ it('resets two-factor so the person must set it up again', function () {
     auth()->logout();
     $this->flushSession();
     $this->actingAs($target)->get('/')->assertRedirect(route('two-factor.setup'));
+});
+
+/** Make $user the owner of the test office. */
+function makeOwner(User $user): User
+{
+    \App\Models\Workspace::where('slug', 'initech')->firstOrFail()->forceFill(['owner_id' => $user->id])->save();
+
+    return $user->fresh();
+}
+
+/** True when nothing a reset touches has changed for $user. */
+function untouched(User $user): bool
+{
+    $fresh = $user->fresh();
+
+    return $fresh->two_factor_secret !== null && $fresh->two_factor_confirmed_at !== null
+        && DB::table('password_reset_tokens')->where('email', $user->email)->doesntExist()
+        && DB::table('sessions')->where('user_id', $user->id)->count() === 1;
+}
+
+it('does not let an admin reset the owner\'s password or two-factor', function (string $action) {
+    $owner = makeOwner(admin());
+    sessionFor($owner, 'owner-session');
+
+    $this->actingAs(admin())->post("/admin/people/{$owner->id}/$action")->assertForbidden();
+
+    expect(untouched($owner))->toBeTrue()->and(session('reset_url'))->toBeNull();
+})->with(['reset-link', 'reset-2fa']);
+
+it('does not let an admin reset another admin unless they own the office', function (string $action) {
+    makeOwner(admin());
+    $other = admin();
+    sessionFor($other, 'other-session');
+
+    $this->actingAs(admin())->post("/admin/people/{$other->id}/$action")->assertForbidden();
+
+    expect(untouched($other))->toBeTrue();
+})->with(['reset-link', 'reset-2fa']);
+
+it('lets the owner reset an admin or a member', function (string $action) {
+    $owner = makeOwner(admin());
+    $other = admin();
+    $member = User::factory()->withTwoFactor()->create();
+
+    $this->actingAs($owner)->post("/admin/people/{$other->id}/$action")->assertRedirect('/admin/people');
+    $this->actingAs($owner)->post("/admin/people/{$member->id}/$action")->assertRedirect('/admin/people');
+})->with(['reset-link', 'reset-2fa']);
+
+it('does not let the owner reset themselves from the people page', function (string $action) {
+    $owner = makeOwner(admin());
+    sessionFor($owner, 'owner-session');
+
+    $this->actingAs($owner)->post("/admin/people/{$owner->id}/$action")->assertForbidden();
+
+    expect(untouched($owner))->toBeTrue();
+})->with(['reset-link', 'reset-2fa']);
+
+it('only shows the reset buttons for people the viewer may reset', function () {
+    $owner = makeOwner(admin(['name' => 'Olive Owner']));
+    $other = admin(['name' => 'Ada Admin']);
+    $member = User::factory()->create(['name' => 'Mo Member']);
+
+    $html = $this->actingAs($other)->get('/admin/people')->assertOk()->getContent();
+
+    expect($html)->toContain(route('admin.people.reset-link', $member))
+        ->not->toContain(route('admin.people.reset-link', $owner))
+        ->not->toContain(route('admin.people.reset-2fa', $owner))
+        ->not->toContain(route('admin.people.reset-link', $other));
+
+    $html = $this->actingAs($owner)->get('/admin/people')->assertOk()->getContent();
+    expect($html)->toContain(route('admin.people.reset-link', $other))
+        ->not->toContain(route('admin.people.reset-link', $owner));
+});
+
+it('ends remember-me logins too when signing someone out everywhere', function (string $action) {
+    $target = User::factory()->withTwoFactor()->create();
+    $target->forceFill(['remember_token' => 'old-remember-token'])->save();
+
+    $this->actingAs(admin())->post("/admin/people/{$target->id}/$action")->assertRedirect('/admin/people');
+
+    expect($target->fresh()->remember_token)->not->toBe('old-remember-token')->not->toBeEmpty();
+})->with(['reset-link', 'reset-2fa']);
+
+it('rejects an old remember-me cookie after signing someone out everywhere', function () {
+    $target = User::factory()->withTwoFactor()->create();
+    $target->forceFill(['remember_token' => 'old-remember-token'])->save();
+
+    $target->signOutEverywhere();
+
+    expect(auth()->guard('web')->getProvider()->retrieveByToken($target->id, 'old-remember-token'))->toBeNull();
+});
+
+it('lists pending invites, but not used or expired ones', function () {
+    $by = admin();
+    Invitation::issue('pending@example.test', $by, company('initech'));
+    ['invitation' => $used] = Invitation::issue('used@example.test', $by, company('initech'));
+    $used->forceFill(['accepted_at' => now()])->save();
+    ['invitation' => $old] = Invitation::issue('old@example.test', $by, company('initech'));
+    $old->forceFill(['expires_at' => now()->subMinute()])->save();
+
+    $this->actingAs($by)->get('/admin/people')->assertOk()
+        ->assertSee('pending@example.test')
+        ->assertDontSee('used@example.test')
+        ->assertDontSee('old@example.test');
+});
+
+it('cancels a pending invite so its link stops working', function () {
+    $by = admin();
+    ['invitation' => $invitation, 'url' => $url] = Invitation::issue('oops@example.test', $by, company('initech'));
+
+    $this->actingAs($by)->delete("/admin/invites/{$invitation->id}")->assertRedirect('/admin/people');
+
+    expect(Invitation::find($invitation->id))->toBeNull();
+    auth()->logout();
+    $this->get($url)->assertStatus(410);
+});
+
+it('does not let a member cancel invites', function () {
+    ['invitation' => $invitation] = Invitation::issue('keep@example.test', admin(), company('initech'));
+
+    $this->actingAs(User::factory()->withTwoFactor()->create())->delete("/admin/invites/{$invitation->id}")->assertForbidden();
+
+    expect(Invitation::find($invitation->id))->not->toBeNull();
+});
+
+it('cancels the pending invites of someone who is removed', function () {
+    $leaver = admin();
+    ['url' => $url] = Invitation::issue('friend@example.test', $leaver, company('initech'));
+    ['invitation' => $accepted] = Invitation::issue('joined@example.test', $leaver, company('initech'));
+    $accepted->forceFill(['accepted_at' => now()])->save();
+
+    $this->actingAs(makeOwner(admin()))->delete("/admin/people/{$leaver->id}")->assertRedirect('/admin/people');
+
+    expect(Invitation::where('email', 'friend@example.test')->exists())->toBeFalse()
+        ->and(Invitation::find($accepted->id))->not->toBeNull();
+    auth()->logout();
+    $this->get($url)->assertStatus(410);
+});
+
+it('only shows Remove where it is allowed: not on your own row or the owner\'s', function () {
+    $owner = makeOwner(admin());
+    $me = admin();
+    $member = User::factory()->withTwoFactor()->create();
+
+    $html = $this->actingAs($me)->get('/admin/people')->assertOk()->getContent();
+    expect($html)->toContain('action="'.route('admin.people.destroy', $member).'"')
+        ->not->toContain('action="'.route('admin.people.destroy', $me).'"')
+        ->not->toContain('action="'.route('admin.people.destroy', $owner).'"');
+});
+
+it('hides Reset 2FA for someone whose two-factor is already off', function () {
+    $me = admin();
+    $with = User::factory()->withTwoFactor()->create();
+    $without = User::factory()->create();
+
+    $html = $this->actingAs($me)->get('/admin/people')->assertOk()->getContent();
+    expect($html)->toContain(route('admin.people.reset-2fa', $with))
+        ->not->toContain(route('admin.people.reset-2fa', $without))
+        ->toContain(route('admin.people.reset-link', $without));   // the reset link is still useful
+});
+
+it('sends a refused removal of the owner back with a message, not an error page', function () {
+    $owner = makeOwner(admin());
+    $this->actingAs(admin())->from('/admin/people')->delete("/admin/people/{$owner->id}")
+        ->assertRedirect('/admin/people')->assertSessionHas('error', 'You cannot remove the office owner.');
+    expect($owner->fresh())->not->toBeNull();
+});
+
+it('sends cancelling a used invite back with a message', function () {
+    $me = admin();
+    $invite = Invitation::issue('used@example.test', $me, company('initech'))['invitation'];
+    $invite->forceFill(['accepted_at' => now()])->save();
+
+    $this->actingAs($me)->from('/admin/people')->delete(route('admin.invites.destroy', $invite))
+        ->assertRedirect('/admin/people')->assertSessionHas('error', 'That invite has already been used.');
+    expect(Invitation::find($invite->id))->not->toBeNull();
 });

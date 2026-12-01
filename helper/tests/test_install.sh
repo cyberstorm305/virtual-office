@@ -65,6 +65,7 @@ check "helper files copied" '[ -f "$D/i/rivo_helper.py" ] && [ -f "$D/i/rivo_loc
 check "pair body is valid JSON carrying code and device name" \
   'EXPECT="$NASTY" python3 -I -c "import json,os,sys; b=json.load(open(sys.argv[1])); assert b == {\"code\": os.environ[\"EXPECT\"], \"device_name\": \"Test Mac\"}, b" "$D/curl_body"'
 check "pair URL comes from config.json" 'grep -q "https://hub.example.test/api/v1/pair" "$D/curl_args"'
+check "pair request may only use https" 'grep -q -- "--proto =https" "$D/curl_args"'
 check "code never in curl args" '! grep -q "RVO-AAAA" "$D/curl_args"'
 check "old agent-board renamed, not deleted" '[ ! -e "$D/l/local.agent-board.plist" ] && [ -f "$D/l/local.agent-board.plist.disabled" ]'
 check "restore instructions printed" 'echo "$OUT" | grep -q "local.agent-board.plist.disabled"'
@@ -230,5 +231,18 @@ check "netcheck: missing CA certificates exit 1 before pairing" '[ "$RC" -eq 1 ]
 check "netcheck: prints the reason and the Install Certificates fix" 'echo "$OUT" | grep -q "CERTIFICATE_VERIFY_FAILED" && echo "$OUT" | grep -qF "Run: open \"/Applications/Python 3.*/Install Certificates.command\" (or install Python from Homebrew)"'
 run netdown 'RVO-AAAA-BBBB' RVO_SKIP_NETCHECK= STUB_NET=down PATH="$NET:$BIN:$PATH"
 check "netcheck: other failures print the reason and carry on" '[ "$RC" -eq 0 ] && echo "$OUT" | grep -q "nodename nor servname" && [ -f "$TMP/netdown/i/token" ]'
+
+# --- a plain-http hub on the network: refused before the connect code or a token crosses it in clear
+for HUB_URL in "http://192.168.1.20:8080" "http://office.example.test" "HTTP://Office.Example.Test/"; do
+  echo "{\"hub\": \"$HUB_URL\"}" > "$PKG/config.json"
+  run plainhttp 'RVO-AAAA-BBBB' RVO_SKIP_NETCHECK= STUB_NET=ok PATH="$NET:$BIN:$PATH"
+  check "plain-http hub $HUB_URL: refused before pairing or the network check" '[ "$RC" -eq 1 ] && [ ! -e "$TMP/plainhttp/curl_calls" ] && [ ! -e "$TMP/plainhttp/netcheck_calls" ] && [ ! -e "$TMP/plainhttp/i/token" ]'
+  check "plain-http hub $HUB_URL: says why and what to do" 'echo "$OUT" | grep -q "not encrypted" && echo "$OUT" | grep -q "https://"'
+done
+for HUB_URL in "http://localhost:8080" "http://127.0.0.1:8080"; do
+  echo "{\"hub\": \"$HUB_URL\"}" > "$PKG/config.json"
+  run "localhttp-${HUB_URL##*/}" 'RVO-AAAA-BBBB'
+  check "local http hub $HUB_URL: installs over http" '[ "$RC" -eq 0 ] && grep -q -- "--proto =http " "$TMP/localhttp-${HUB_URL##*/}/curl_args"'
+done
 
 [ "$FAILS" -eq 0 ] && echo "all passed" || { echo "$FAILS failed"; exit 1; }

@@ -10,7 +10,9 @@ class LeaderboardController extends Controller
 {
     public function show(Request $request)
     {
-        abort_unless(TokenHistory::leaderboardEnabled(), 404);
+        if (! TokenHistory::leaderboardEnabled()) {
+            return response()->view('errors.leaderboard-off', [], 404);
+        }
 
         $today = TokenHistory::today($request->user()->workspace);
         $current = TokenHistory::weekStart($today);
@@ -34,7 +36,7 @@ class LeaderboardController extends Controller
 
         $isCurrent = $monday->equalTo($current);
         $label = $isCurrent
-            ? ($today->isSameDay($monday) ? $monday->format('D') : $monday->format('D').'–'.$today->format('D'))
+            ? 'This week ('.$monday->format('D j M').' – today)'
             : $monday->format('D j M').' – '.$monday->addDays(6)->format('D j M');
 
         return view('leaderboard', [

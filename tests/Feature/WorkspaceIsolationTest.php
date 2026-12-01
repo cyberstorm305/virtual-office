@@ -110,6 +110,19 @@ it('refuses an invite into another office\'s team', function () {
     expect(Invitation::withoutGlobalScopes()->count())->toBe(0);
 });
 
+it('404s cancelling another office\'s invite and never lists it', function () {
+    $a = acme();
+    app(CurrentWorkspace::class)->set($a['workspace']);
+    ['invitation' => $invitation] = Invitation::issue('acme-new@example.test', $a['admin'], $a['team']);
+    app(CurrentWorkspace::class)->set(null);
+    $rita = homeAdmin();
+
+    $this->actingAs($rita)->get('/admin/people')->assertOk()->assertDontSee('acme-new@example.test');
+    $this->actingAs($rita)->delete("/admin/invites/{$invitation->id}")->assertNotFound();
+
+    expect(Invitation::withoutGlobalScopes()->whereKey($invitation->id)->exists())->toBeTrue();
+});
+
 it('puts an invited person in the inviting office', function () {
     $a = acme();
     ['url' => $url] = (function () use ($a) {
@@ -189,7 +202,7 @@ it('has reviewed every route for isolation', function () {
     $reviewed = [
         // Workspace data, covered above.
         '/', '2d', 'api/v1/office', 'api/v1/report', 'api/v1/pair', 'api/v1/agents/{agent}/park', 'api/v1/agents/{agent}/unpark',
-        'admin/people', 'admin/invites', 'admin/people/{user}', 'admin/people/{user}/name', 'admin/people/{user}/reset-link',
+        'admin/people', 'admin/invites', 'admin/invites/{invitation}', 'admin/people/{user}', 'admin/people/{user}/name', 'admin/people/{user}/reset-link',
         'admin/people/{user}/reset-2fa', 'admin/devices/{device}', 'admin/music', 'admin/music/spotify',
         'admin/music/spotify/connect', 'admin/music/spotify/callback', 'music/qr.svg', 'invite/{token}',
         'settings/macs', 'settings/macs/{device}', 'history', 'leaderboard',
@@ -199,7 +212,7 @@ it('has reviewed every route for isolation', function () {
         // Email confirmation (own user only).
         'email/verify', 'email/verify/{id}/{hash}', 'email/verification-notification',
         // Own user only (no other rows): profile, avatar, connect codes, helper download.
-        'settings/profile', 'settings/avatar', 'connect', 'connect/code', 'connect/status', 'download/helper.zip',
+        'settings/profile', 'settings/recovery-codes', 'settings/recovery-codes/regenerate', 'user/password', 'settings/avatar', 'connect', 'connect/code', 'connect/status', 'download/helper.zip',
         // Auth and framework.
         'login', 'logout', 'forgot-password', 'reset-password', 'reset-password/{token}', 'two-factor-challenge',
         'user/confirm-password', 'user/confirmed-password-status', 'user/confirmed-two-factor-authentication',
@@ -216,7 +229,7 @@ it('never lets an admin remove the office owner', function () {
     $owner = homeAdmin();
     Workspace::where('slug', 'initech')->update(['owner_id' => $owner->id]);
 
-    $this->actingAs(homeAdmin())->delete("/admin/people/{$owner->id}")->assertStatus(422);
+    $this->actingAs(homeAdmin())->delete("/admin/people/{$owner->id}")->assertRedirect()->assertSessionHas('error');
 
     expect($owner->fresh())->not->toBeNull();
 });

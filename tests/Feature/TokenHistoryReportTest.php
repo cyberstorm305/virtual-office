@@ -114,3 +114,39 @@ it('stores a report from a device with a 100-character name', function () {
 
     expect(TokenDay::where('user_id', $device->user_id)->value('machine'))->toBe('name:'.str_repeat('n', 100));
 });
+
+it('caps the distinct machines per person so a rotating machine key cannot grow history without bound', function () {
+    [$device, $t] = pairedDevice();
+    $key = fn (int $i) => str_pad(dechex($i), 64, '0', STR_PAD_LEFT);
+    $max = \App\Support\TokenHistory::MAX_MACHINES_PER_USER;
+
+    for ($i = 1; $i <= $max + 5; $i++) {
+        thrReport($t, ['tokensToday' => usageTokens(), 'machineKey' => $key($i), 'history' => [thrEntry(now()->subDays(2)->toDateString())]])
+            ->assertNoContent();
+    }
+
+    expect(TokenDay::where('user_id', $device->user_id)->distinct()->count('machine'))->toBe($max)
+        ->and(TokenDay::where('machine', 'key:'.$key($max + 1))->exists())->toBeFalse();
+
+    // A machine already on record keeps reporting, and the report's sessions still land when usage is dropped.
+    thrReport($t, ['tokensToday' => usageTokens(), 'machineKey' => $key(1), 'history' => [thrEntry(now()->subDays(5)->toDateString())]])
+        ->assertNoContent();
+    thrReport($t, ['tokensToday' => usageTokens(), 'machineKey' => $key($max + 9)], [s('still-here')])->assertNoContent();
+
+    expect(TokenDay::where('machine', 'key:'.$key(1))->count())->toBe(3)
+        ->and(Agent::where('session_id', 'still-here')->exists())->toBeTrue();
+});
+
+it('still adopts the old name rows when a person is at the machine cap', function () {
+    [$device, $t] = pairedDevice();
+    $max = \App\Support\TokenHistory::MAX_MACHINES_PER_USER;
+    thrReport($t, ['tokensToday' => usageTokens()])->assertNoContent();   // name:Mac
+    for ($i = 1; $i < $max; $i++) {
+        TokenDay::create(['user_id' => $device->user_id, 'machine' => "key:other$i", 'date' => now()->toDateString(), 'input' => 1]);
+    }
+
+    thrReport($t, ['tokensToday' => usageTokens(), 'machineKey' => str_repeat('cd', 32)])->assertNoContent();
+
+    expect(TokenDay::where('machine', 'name:Mac')->exists())->toBeFalse()
+        ->and(TokenDay::where('machine', 'key:'.str_repeat('cd', 32))->exists())->toBeTrue();
+});

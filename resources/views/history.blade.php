@@ -28,7 +28,7 @@
     $axisTop = $pow;
     foreach ([1, 2, 2.5, 5, 10] as $m) { if ($m * $pow >= $max) { $axisTop = $m * $pow; break; } }
 
-    $W = 720; $H = 240; $L = 44; $R = 8; $Tp = 8; $B = 26;
+    $W = 720; $H = 250; $L = 64; $R = 8; $Tp = 18; $B = 34;
     $pw = $W - $L - $R; $ph = $H - $Tp - $B;
     $n = max(1, count($dates));
     $slot = $pw / $n;
@@ -37,6 +37,27 @@
     $orderIdx = fn ($uid) => $slotOf->has($uid) ? $slotOf[$uid] : 99;
     $fmtDay = fn ($d) => \Carbon\CarbonImmutable::parse($d)->format('j M');
     $nameOf = $rows->pluck('name', 'userId');
+
+    // X-axis labels, counted back from the latest day: every day for 7 days, every week for 30/90 days,
+    // and for "all" a multiple of a week that keeps it to about eight labels. On phones every other one
+    // is hidden (class "alt") once there are more than six.
+    $step = match ($range) { '7d' => 1, '30d', '90d' => 7, default => max(7, (int) ceil(count($dates) / 8 / 7) * 7) };
+    $xTicks = [];
+    for ($i = count($dates) - 1; $i >= 0; $i -= $step) {
+        $xTicks[] = $i;
+    }
+    $xTicks = array_reverse($xTicks);
+    $thin = count($xTicks) > 6;
+    $tickAt = function (int $k) use ($xTicks, $L, $slot, $W, $R, $thin) {
+        $i = $xTicks[$k];
+        $x = $L + $i * $slot + $slot / 2;
+        $anchor = 'middle';
+        if ($x + 30 > $W - $R) { $x = $W - $R; $anchor = 'end'; }
+        elseif ($x - 30 < $L) { $x = $L; $anchor = 'start'; }
+        $alt = $thin && (count($xTicks) - 1 - $k) % 2 === 1;
+
+        return [$i, round($x, 1), $anchor, $alt];
+    };
 @endphp
 
 @section('content')
@@ -63,6 +84,8 @@
         .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: baseline; }
         svg.chart { width: 100%; height: auto; display: block; }
         svg.chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+        /* The SVG scales down with its viewBox (about 0.45x at 390px), so phones get bigger text and fewer labels. */
+        @media (max-width: 600px) { svg.chart text { font-size: 24px; } svg.chart text.alt { display: none; } }
         svg.chart .grid { stroke: var(--grid); stroke-width: 1; }
         svg.chart rect.seg { stroke: var(--panel); stroke-width: 1; }
         .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-size: .8rem; color: var(--text); }
@@ -129,8 +152,10 @@
                         @endforeach
                     </g>
                 @endforeach
-                <text x="{{ $L }}" y="{{ $H - 6 }}" text-anchor="start">{{ $fmtDay($dates[0]) }}</text>
-                <text x="{{ $W - $R }}" y="{{ $H - 6 }}" text-anchor="end">{{ $fmtDay(end($dates)) }}</text>
+                @foreach ($xTicks as $k => $_)
+                    @php [$i, $x, $anchor, $alt] = $tickAt($k); @endphp
+                    <text class="x{{ $alt ? ' alt' : '' }}" x="{{ $x }}" y="{{ $H - 8 }}" text-anchor="{{ $anchor }}">{{ $fmtDay($dates[$i]) }}</text>
+                @endforeach
             </svg>
             <ul class="legend" aria-label="People">
                 @foreach ($series as $r)

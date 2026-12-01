@@ -45,8 +45,9 @@
             <ol class="hint" style="margin:8px 0 0 18px;line-height:1.6">
                 <li>Create an app at developer.spotify.com (Dashboard → Create app, "Web API").</li>
                 <li>Add this exact Redirect URI: <code>{{ $spotifyRedirect }}</code></li>
-                <li>Put its Client ID and Client secret in the server's <code>.env</code> as <code>SPOTIFY_CLIENT_ID</code> and <code>SPOTIFY_CLIENT_SECRET</code>, then run <code>php artisan config:cache</code>.</li>
+                <li>Add its Client ID and Client secret to <code>office.env</code> as <code>SPOTIFY_CLIENT_ID</code> and <code>SPOTIFY_CLIENT_SECRET</code>, then run <code>docker compose up -d</code> in the hub's folder so the app picks them up.</li>
             </ol>
+            <p class="hint" style="margin-top:10px">Not using Docker? Put the two values in the app's <code>.env</code> instead, then run <code>php artisan config:cache</code>.</p>
         @elseif ($spotify && ! $spotify['needsReconnect'])
             <p class="hint" style="color:var(--text)">Connected as <strong>{{ $spotify['displayName'] }}</strong>
                 @if ($spotify['connectedBy']) (by {{ $spotify['connectedBy'] }}@if ($spotify['connectedAt']), {{ $spotify['connectedAt']->diffForHumans() }}@endif)@endif</p>

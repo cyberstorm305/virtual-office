@@ -70,6 +70,30 @@ it('moves people between teams and makes and unmakes admins, never the owner or 
     $this->actingAs($owner)->patch("/admin/people/{$owner->id}/admin", ['admin' => 0])->assertStatus(422);
 });
 
+it('lets only the owner take admin rights away from another admin', function () {
+    [$ws, $team, $owner] = ownOffice();
+    $a = User::factory()->withTwoFactor()->create(['workspace_id' => $ws->id, 'company_id' => $team->id]);
+    $a->forceFill(['is_admin' => true])->save();
+    $b = User::factory()->withTwoFactor()->create(['workspace_id' => $ws->id, 'company_id' => $team->id]);
+    $b->forceFill(['is_admin' => true])->save();
+    $member = User::factory()->withTwoFactor()->create(['workspace_id' => $ws->id, 'company_id' => $team->id]);
+
+    // A plain admin cannot demote another admin (that would open them up to a reset link)...
+    $this->actingAs($a)->patch("/admin/people/{$b->id}/admin", ['admin' => 0])->assertForbidden();
+    expect($b->fresh()->is_admin)->toBeTrue();
+    expect($this->actingAs($a)->get('/admin/office')->getContent())
+        ->not->toContain('action="'.route('admin.people.admin', $b).'"')
+        ->toContain('action="'.route('admin.people.admin', $member).'"');
+
+    // ...but can still make and unmake a member an admin, as before.
+    $this->actingAs($a)->patch("/admin/people/{$member->id}/admin", ['admin' => 1])->assertRedirect();
+    expect($member->fresh()->is_admin)->toBeTrue();
+
+    // The owner can demote any admin.
+    $this->actingAs($owner)->patch("/admin/people/{$b->id}/admin", ['admin' => 0])->assertRedirect();
+    expect($b->fresh()->is_admin)->toBeFalse();
+});
+
 it('lets only the owner hand over ownership, to someone in the office', function () {
     [$ws, $team, $owner] = ownOffice();
     $sam = User::factory()->withTwoFactor()->create(['workspace_id' => $ws->id, 'company_id' => $team->id]);

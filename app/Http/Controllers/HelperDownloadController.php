@@ -9,7 +9,7 @@ use ZipArchive;
 
 class HelperDownloadController extends Controller
 {
-    private const FOLDER = 'rivo-office-helper';
+    private const FOLDER = 'virtual-office-helper';
 
     public function __invoke(): Response
     {
@@ -24,7 +24,7 @@ class HelperDownloadController extends Controller
         }
 
         return (new BinaryFileResponse($tmp))
-            ->setContentDisposition('attachment', 'rivo-office-helper.zip')
+            ->setContentDisposition('attachment', self::FOLDER.'.zip')
             ->deleteFileAfterSend(true);
     }
 

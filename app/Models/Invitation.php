@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use App\Notifications\InvitationNotification;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
@@ -54,6 +55,11 @@ class Invitation extends Model
         }
 
         return ['invitation' => $invitation, 'url' => $url];
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public static function hashToken(string $token): string

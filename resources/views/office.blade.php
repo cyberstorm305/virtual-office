@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap">
 <style>
   :root {
-    --bg: #f3f4f6; --card: #ffffff; --ink: #0a1c26; --muted: #6b7280; --line: #dfe3e8;
-    --red: #c83a33; --red-bg: #fdecea; --amber: #a86500; --amber-bg: #fdf1dc;
+    --bg: #f3f4f6; --card: #ffffff; --ink: #0a1c26; --muted: #5b6370; --line: #dfe3e8;
+    --red: #b42f29; --red-bg: #fdecea; --amber: #8f5600; --amber-bg: #fdf1dc;
     --green: #1f7a4d; --green-bg: #e3f3ea; --grey-bg: #e9ecef;
     --teal-a: #19a09b; --teal-b: #19a09b;
   }
@@ -86,7 +86,7 @@
   .tag .n { font-weight: 650; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cico { width: 13px; height: 13px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
   .tag.senior { cursor: default; max-width: 190px; }
-  .tag.senior.away { opacity: .75; }
+  .tag.senior.away { border-style: dashed; }
   .tag .you { display: inline-block; font-size: 9.5px; font-weight: 700; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: var(--teal-a); color: #0a1c26; vertical-align: 1px; }
   .tag .more { display: inline-block; margin-left: 4px; font-size: 10.5px; font-weight: 700; color: var(--red); }
   .chip { display: inline-block; font-size: 10.5px; font-weight: 650; padding: 0 7px; border-radius: 999px; margin-top: 2px; }
@@ -122,6 +122,14 @@
   .tag .use { font-size: 10px; line-height: 1.25; color: var(--muted); margin-top: 2px; white-space: normal; }
   .tag .use span { white-space: nowrap; }
   @media (max-width: 640px) { .hint { display: none; } h1 { font-size: 17px; } .gauge.compact { display: none; } }
+  /* Phones: per-agent and per-person labels overlap into a strip, so they go (tap a figure for details). */
+  @media (max-width: 600px) { .labels .tag:not(.traytag):not(.clocktag), .labels .podsign { display: none; } }
+  .listview-tip { position: fixed; z-index: 5; left: 16px; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 10px;
+                  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 14px; }
+  .listview-tip[hidden] { display: none; }
+  .listview-tip span { flex: 1; }
+  .listview-tip a { color: var(--ink); font-weight: 700; white-space: nowrap; }
+  .listview-tip button { border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 6px; color: var(--muted); }
 </style>
 @include('partials.office-importmap')
 </head>
@@ -134,18 +142,29 @@
   <button type="button" id="jam-chip" title="Join the office Jam" hidden>🎵 Jam on</button>
   <button type="button" id="mute" aria-pressed="false" title="Sound cues for your own agents">🔊 Sound on</button>
   <button type="button" id="notify">🔔 Turn on notifications</button>
-  <nav aria-label="Account">
-    <a href="{{ route('office.2d') }}" id="view-switch">2D view</a>
-    <a href="{{ route('settings.macs') }}">My Macs</a>
-    <a href="{{ route('settings.avatar') }}">My avatar</a>
-    @if (auth()->user()->is_admin)
-      <a href="{{ route('admin.people') }}">Admin</a>
-    @endif
-    <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Log out</button></form>
-  </nav>
+  @include('partials.office-nav', ['switchTo' => 'office.2d'])
 </header>
-<div id="stage" aria-label="3D office: Senior devs &amp; directors, Dev floor, Meeting room, Break room"></div>
+<div id="stage" aria-label="3D office: Leads, Dev floor, Meeting room, Break room"></div>
 <div id="error" class="error" hidden></div>
+@include('partials.first-run', ['floating' => true])
+<div class="listview-tip" id="listview-tip" role="note" hidden>
+  <span>This office is easier to read as a list</span>
+  <a href="{{ route('office.2d') }}">Switch to 2D</a>
+  <button type="button" id="listview-tip-close" aria-label="Dismiss">&times;</button>
+</div>
+<script>
+  (function () {
+    var tip = document.getElementById('listview-tip'), key = 'vo.listTipDismissed';
+    var small = matchMedia('(max-width: 699px)').matches || matchMedia('(hover: none) and (pointer: coarse)').matches;
+    var dismissed = false;
+    try { dismissed = localStorage.getItem(key) === '1'; } catch (e) {}
+    tip.hidden = !small || dismissed;
+    document.getElementById('listview-tip-close').addEventListener('click', function () {
+      tip.hidden = true;
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+    });
+  })();
+</script>
 <div class="hint">Drag to rotate · scroll to zoom · right-drag to pan · hover a dev for their name · click for details · N: next agent waiting on you</div>
 
 @include('partials.agent-panel')

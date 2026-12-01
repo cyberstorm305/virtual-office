@@ -16,5 +16,5 @@
         </label>
         <button class="btn" type="submit">Sign in</button>
     </form>
-    <p class="center"><a class="link" href="/forgot-password">Forgot password?</a></p>
+    <p class="center"><a class="link" href="/forgot-password">{{ config('office.mail_enabled') ? 'Forgot password?' : 'Forgot password? Ask an admin for a reset link' }}</a></p>
 @endsection

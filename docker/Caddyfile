@@ -4,6 +4,11 @@
 
 {$SERVER_NAME::80} {
 	root * /app/public
+	# No request is legitimately bigger (a helper report of 200 sessions is well under); stops large
+	# JSON bodies from tying up PHP workers before any rate limit runs.
+	request_body {
+		max_size 1MB
+	}
 	encode zstd br gzip
 	php_server
 }

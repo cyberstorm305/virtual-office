@@ -111,3 +111,39 @@ it('shows the all-time column once on the all range and draws no sliver for zero
     $html = $this->actingAs($me)->get('/history?range=all')->assertOk()->getContent();
     expect(substr_count($html, '>All time</th>'))->toBe(1)->and(substr_count($html, 'height="0.5"'))->toBe(0);
 });
+
+/** The chart's x-axis labels, in order. */
+function xLabels(string $html): array
+{
+    preg_match_all('#<text class="x[^"]*"[^>]*>([^<]+)</text>#', $html, $m);
+
+    return $m[1];
+}
+
+it('labels every day on the 7-day chart and every week on the 30- and 90-day charts', function () {
+    $me = member();
+    dayRow($me, 1, ['input' => 1000]);
+
+    $html7 = $this->actingAs($me)->get('/history?range=7d')->assertOk()->getContent();
+    expect(xLabels($html7))->toHaveCount(7);
+
+    $html30 = $this->actingAs($me)->get('/history?range=30d')->getContent();
+    expect(xLabels($html30))->toHaveCount(5);     // 30 days, one label a week, ending on the latest day
+
+    $html90 = $this->actingAs($me)->get('/history?range=90d')->getContent();
+    expect(xLabels($html90))->toHaveCount(13);
+
+    $last = TokenHistory::today(Workspace::find($me->workspace_id))->format('j M');
+    $labels30 = xLabels($html30);
+    expect(end($labels30))->toBe($last);
+});
+
+it('keeps the axis text readable on phones', function () {
+    $me = member();
+    dayRow($me, 1, ['input' => 1000]);
+
+    $html = $this->actingAs($me)->get('/history?range=90d')->assertOk()->getContent();
+    // The SVG scales down with its viewBox, so phones get bigger viewBox text and every other x label.
+    expect($html)->toMatch('/@media \(max-width: 600px\) \{[^}]*svg\.chart text \{ font-size: 2\dpx/')
+        ->toContain('class="x alt"');
+});
